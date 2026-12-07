@@ -1,6 +1,6 @@
 # GrainDays workshop validation
 
-The release scope is examples 1–7 on Apple Silicon. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
+The release scope is examples 1–7 on Apple Silicon. A fresh install from the public Brewfile poured the released bottle, and the Homebrew formula test passed. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
 
 | Example | Additional checks |
 |---|---|
@@ -16,4 +16,4 @@ The bounded runs for examples 5–7 verify the workshop events and outputs. The 
 
 ## Example 8
 
-The advanced slope simulations were exercised separately with bounded runs. The complex periodic variants loaded 110,251 spheres and ran ten steps. Both complex rigid-wall variants ran 1,000 steps. The four simple slope variants ran ten steps. The full advanced runs and the separate GrainLearning calibration workflow are outside this release’s validation.
+The advanced slope simulations were exercised separately with bounded runs. The complex periodic variants loaded 110,251 spheres and ran ten steps. Both complex rigid-wall variants ran 1,000 steps. The four simple slope variants ran ten steps. The two simple periodic variants also completed their full runs and each wrote 64 VTK files. The remaining full advanced runs and the separate GrainLearning calibration workflow are outside this release’s validation.
