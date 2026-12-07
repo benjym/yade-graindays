@@ -70,6 +70,7 @@ git -C local-tap init -q -b main
 git -C local-tap add Formula/yade.rb
 git -C local-tap -c user.name=GrainDays -c user.email=graindays@users.noreply.github.com commit -qm 'Stage Tahoe bottle formula'
 brew tap graindays-ci/bottle "file://$build_root/local-tap"
+brew trust --formula graindays-ci/bottle/yade
 brew install --build-bottle graindays-ci/bottle/yade
 brew test graindays-ci/bottle/yade
 "$python_exec" "$repo_dir/scripts/write-formula.py" "dist/$runtime_asset" "$release/$runtime_asset" \
