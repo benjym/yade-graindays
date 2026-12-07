@@ -1,6 +1,8 @@
 # GrainDays workshop validation
 
-The release scope is examples 1–7 on Apple Silicon. A fresh install from the public Brewfile poured the released bottle, and the Homebrew formula test passed. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
+The release scope is examples 1–7 on Apple Silicon. The macOS 26.7.2 runner poured the Tahoe bottle through the public Brewfile and passed the Homebrew formula test. The corrected macOS 27 build also passed the workshop checks on macOS 27.2.1. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
+
+The Tahoe checks included a rendered frame from the Cocoa viewer, a 10,000-step mechanics simulation, and VTK export and readback. [View the Tahoe test run.](https://github.com/benjym/yade-graindays/actions/runs/47744892696)
 
 | Example | Additional checks |
 |---|---|

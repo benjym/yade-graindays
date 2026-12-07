@@ -23,4 +23,6 @@ sip-wheel --confirm-license \
 
 Configure YADE with CMake, Ninja, `DISABLE_ALL=ON`, `ENABLE_GUI=ON`, `USE_QT6=ON`, `ENABLE_VTK=ON`, and `NOSUFFIX=ON`. See the release source archive for the exact build configuration. Install to a staging prefix, then run `scripts/stage-runtime.py --help` to package the tested installation with its Python modules and VTK libraries.
 
+The [Tahoe build workflow](.github/workflows/tahoe-bottle.yml) builds on Apple Silicon with a macOS 26.0 deployment target. The [workshop verification workflow](.github/workflows/tahoe-workshop.yml) pours the uploaded bottle through the public Brewfile on a fresh Tahoe runner and runs the workshop examples.
+
 Run `brew test benjym/graindays/yade` after installing a new bottle. Before publishing, also run the Cocoa viewer and GrainDays examples against the packaged launcher.

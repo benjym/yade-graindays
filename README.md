@@ -1,10 +1,10 @@
 # YADE for GrainDays
 
-This Homebrew tap provides the native Qt 6 viewer and VTK export used in the GrainDays exercises. The current build targets Apple Silicon with macOS 27.2 or later.
+This Homebrew tap provides the native Qt 6 viewer and VTK export used in the GrainDays exercises. Homebrew selects the bottle for your Apple Silicon Mac. The supported releases are macOS 26 Tahoe and macOS 27.2 or later.
 
 ## Install
 
-Install [Homebrew](https://brew.sh/) if needed, download the `Brewfile` from this repository, and run in the download folder:
+Install [Homebrew](https://brew.sh/) if needed, download the [workshop Brewfile](https://github.com/benjym/yade-graindays/releases/download/workshop-1/Brewfile), and run in the download folder:
 
 ```sh
 brew bundle --file=Brewfile --no-upgrade
