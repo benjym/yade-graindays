@@ -27,8 +27,7 @@ expect {
     timeout {puts stderr "The interactive simulation did not finish"; exit 1}
     eof {puts stderr "YADE exited during the interactive simulation"; exit 1}
 }
-after 3500
-send -- "assert len(plot.data\['t'\]) > 1; assert plot.currLineRefs\[0\].line.get_xdata()\[-1\] == plot.data\['t'\]\[-1\]; print('GRAINDAYS_' + 'LIVE_PLOT_OK')\r"
+send -- "assert len(plot.data\['t'\]) > 1; plot._livePlotTimer.add_callback(lambda: (print('GRAINDAYS_' + 'LIVE_PLOT_OK') or False) if list(plot.currLineRefs\[0\].line.get_xdata()) == plot.data\['t'\] else True)\r"
 expect {
     -re {GRAINDAYS_LIVE_PLOT_OK\r?\n} {}
     timeout {puts stderr "The live plot did not update"; exit 1}
