@@ -11,7 +11,7 @@ cd "$build_root"
 curl --fail --show-error --location --retry 3 --output runtime.tar.gz "$release/yade-workshop-1-runtime-arm64-tahoe.tar.gz"
 printf '%s  %s\n' 8303e01836dff129105acc2b05afbd7e0c2feab5f56d4a8373513cefe730f695 runtime.tar.gz | shasum -a 256 -c -
 tar -xzf runtime.tar.gz
-patch -d grain-days-yade/lib/yade -p1 < "$repo_dir/macos-live-plot.patch"
+patch -f grain-days-yade/lib/yade/py/yade/plot.py < "$repo_dir/macos-live-plot.patch"
 curl --fail --show-error --location --retry 3 --output source.tar.gz "$release/yade-workshop-1-source.tar.gz"
 printf '%s  %s\n' 3fc4c19d25f24c5f78131bfaade34b2cc8c495ec8d47a84d40707d5a2567b452 source.tar.gz | shasum -a 256 -c -
 tar -xzf source.tar.gz --strip-components=1 -C src
