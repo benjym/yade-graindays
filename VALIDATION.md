@@ -1,0 +1,19 @@
+# GrainDays workshop validation
+
+The release scope is examples 1–7 on Apple Silicon. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
+
+| Example | Additional checks |
+|---|---|
+| 1. Bouncing ball | The headless run produced the contact-history data and plot. |
+| 2. Drag force | The headless run wrote the drag histories and plot. |
+| 3. Gravity deposition | The headless run wrote consolidation data and a plot. |
+| 4. Parameter study | All 18 batch jobs completed. Post-processing produced both figures. |
+| 5. Granular column | A 3,000-step run reached the cylinder lift and stop and wrote the final scene. |
+| 6. Slope collapse | A 7,500-step run reached particle release, exported VTK, and wrote the final scene. |
+| 7. Slope cycling | A 7,500-step run reached cycling, exported VTK, and wrote the final scene. |
+
+The bounded runs for examples 5–7 verify the workshop events and outputs. The longer default headless runs exceeded the initial eight-minute test window.
+
+## Example 8
+
+The advanced slope simulations were exercised separately with bounded runs. The complex periodic variants loaded 110,251 spheres and ran ten steps. Both complex rigid-wall variants ran 1,000 steps. The four simple slope variants ran ten steps. The full advanced runs and the separate GrainLearning calibration workflow are outside this release’s validation.

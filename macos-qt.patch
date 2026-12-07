@@ -1,0 +1,518 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5302feb..7360238 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -921,8 +921,17 @@ ENDIF(ENABLE_GTS)
+ IF(ENABLE_GUI)
+   FIND_PACKAGE(OpenGL)
+   FIND_PACKAGE(GLUT)
+-  FIND_PACKAGE(glib2)
+-  FIND_PACKAGE(FreeGlut REQUIRED)
++  IF(APPLE)
++    SET(YADE_GLUT_LIBRARY GLUT::GLUT)
++    SET(YADE_GUI_PLATFORM_FOUND ${GLUT_FOUND})
++  ELSE()
++    FIND_PACKAGE(glib2)
++    FIND_PACKAGE(FreeGlut REQUIRED)
++    SET(YADE_GLUT_LIBRARY ${FREEGLUT_LIBRARY})
++    IF(GLUT_FOUND AND GLIB2_FOUND AND FREEGLUT_FOUND)
++      SET(YADE_GUI_PLATFORM_FOUND TRUE)
++    ENDIF()
++  ENDIF()
+ 
+   IF(YADE_SELECTED_QT_VERSION STREQUAL "6")
+     SET(YADE_QT_VERSION_MAJOR 6)
+@@ -993,19 +1002,19 @@ IF(ENABLE_GUI)
+     MESSAGE(FATAL_ERROR "pyrcc${YADE_QT_VERSION_MAJOR} or Qt${YADE_QT_VERSION_MAJOR} rcc was not found; install ${YADE_PYQT_MODULE} development tools")
+   ENDIF(NOT YADE_PYRCC_EXECUTABLE AND NOT YADE_RCC_EXECUTABLE)
+ 
+-  IF(YADE_QT_FOUND AND OPENGL_FOUND AND GLUT_FOUND AND GLIB2_FOUND AND QGLVIEWER_FOUND AND FREEGLUT_FOUND)
+-    SET(GUI_LIBS ${FREEGLUT_LIBRARY} ${QGLVIEWER_LIBRARIES})
++  IF(YADE_QT_FOUND AND OPENGL_FOUND AND QGLVIEWER_FOUND AND YADE_GUI_PLATFORM_FOUND)
++    SET(GUI_LIBS ${YADE_GLUT_LIBRARY} ${QGLVIEWER_LIBRARIES})
+     SET(GUI_SRC_LIB "lib/opengl/GLUtils.cpp")
+     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DYADE_OPENGL -DYADE_QT -DYADE_QT${YADE_QT_VERSION_MAJOR}")
+     INCLUDE_DIRECTORIES(${YADE_QT_INCLUDE_DIRS} ${FREEGLUT_INCLUDE_DIR})
+     MESSAGE(STATUS "Found QT${YADE_QT_VERSION_MAJOR}")
+     SET(CONFIGURED_FEATS "${CONFIGURED_FEATS} QT${YADE_QT_VERSION_MAJOR}")
+     ADD_DEFINITIONS("-DQT_NO_KEYWORDS") # QT uses #define foreach Q_FOREACH which breaks boost.
+-  ELSE(YADE_QT_FOUND AND OPENGL_FOUND AND GLUT_FOUND AND GLIB2_FOUND AND QGLVIEWER_FOUND AND FREEGLUT_FOUND)
++  ELSE()
+     MESSAGE(STATUS "QT${YADE_QT_VERSION_MAJOR} NOT found")
+     SET(DISABLED_FEATS "${DISABLED_FEATS} QT${YADE_QT_VERSION_MAJOR}")
+     SET(ENABLE_GUI OFF)
+-  ENDIF(YADE_QT_FOUND AND OPENGL_FOUND AND GLUT_FOUND AND GLIB2_FOUND AND QGLVIEWER_FOUND AND FREEGLUT_FOUND)
++  ENDIF()
+ ELSE(ENABLE_GUI)
+   SET(DISABLED_FEATS "${DISABLED_FEATS} GUI")
+ ENDIF(ENABLE_GUI)
+@@ -1390,6 +1399,10 @@ SET(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)
+ SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+ 
+ #===========================================================
++IF(APPLE)
++  # The Python extensions share YADE symbols resolved after boot is imported.
++  ADD_LINK_OPTIONS("LINKER:-undefined,dynamic_lookup")
++ENDIF()
+ IF(ENABLE_GUI)
+   ADD_SUBDIRECTORY("${CMAKE_SOURCE_DIR}/gui")
+ ENDIF(ENABLE_GUI)
+@@ -1420,12 +1433,23 @@ ENDIF(ENABLE_POTENTIAL_PARTICLES OR ENABLE_POTENTIAL_BLOCKS OR ENABLE_LS_DEM)
+ 
+ # boot is linked to nearly evey other *.so and should be loaded first
+ ADD_LIBRARY(boot SHARED ${CMAKE_CURRENT_SOURCE_DIR}/core/main/pyboot.cpp)
+-SET_TARGET_PROPERTIES(boot PROPERTIES PREFIX "" LINK_FLAGS "-Wl,--no-as-needed" )
+-SET_TARGET_PROPERTIES(boot PROPERTIES INSTALL_RPATH "$ORIGIN/../..;$ORIGIN/qt")
+-TARGET_LINK_LIBRARIES(boot ${Boost_LIBRARIES} ${PYTHON_LIBRARIES} ${LINKLIBS} ${VTK_LIBRARIES} -lrt)
++SET_TARGET_PROPERTIES(boot PROPERTIES PREFIX "")
++TARGET_LINK_LIBRARIES(boot ${Boost_LIBRARIES} ${PYTHON_LIBRARIES} ${LINKLIBS} ${VTK_LIBRARIES})
++IF(APPLE)
++  SET_TARGET_PROPERTIES(boot PROPERTIES SUFFIX ".so" INSTALL_RPATH "@loader_path/../..;@loader_path/qt")
++ELSE()
++  SET_TARGET_PROPERTIES(boot PROPERTIES LINK_FLAGS "-Wl,--no-as-needed" INSTALL_RPATH "$ORIGIN/../..;$ORIGIN/qt")
++  TARGET_LINK_LIBRARIES(boot -lrt)
++ENDIF()
+ 
+ # this is /core and /lib
+ ADD_LIBRARY(yade SHARED ${SRC_CORE} ${SRC_LIB})
++IF(APPLE)
++  TARGET_LINK_LIBRARIES(yade ${Boost_LIBRARIES} ${PYTHON_LIBRARIES} ${LINKLIBS})
++  IF(ENABLE_GUI)
++    TARGET_LINK_LIBRARIES(yade ${YADE_QT_TARGETS} OpenGL::GL ${YADE_GLUT_LIBRARY})
++  ENDIF()
++ENDIF()
+ TARGET_LINK_LIBRARIES(boot yade)
+ 
+ IF((REAL_PRECISION_BITS EQUAL 128 OR ((REAL_MULTI_HP) AND (REAL_PRECISION_BITS LESS 128))) AND (MARK_FLOAT128_AVAILABLE))
+@@ -1485,7 +1509,11 @@ FOREACH(subdir ${SUBDIRS_PKG})
+ 		MESSAGE(" + " ${subdir})
+ 		FILE(GLOB_RECURSE files "pkg/${subdir}/*.cpp")
+ 		ADD_LIBRARY("pkg_${subdir}" SHARED ${files})
+-		SET_TARGET_PROPERTIES("pkg_${subdir}"  PROPERTIES LINK_FLAGS "-Wl,--as-needed" )
++		IF(APPLE)
++			TARGET_LINK_LIBRARIES("pkg_${subdir}" yade ${PYTHON_LIBRARIES})
++		ELSE()
++			SET_TARGET_PROPERTIES("pkg_${subdir}" PROPERTIES LINK_FLAGS "-Wl,--as-needed")
++		ENDIF()
+ 		TARGET_LINK_LIBRARIES("pkg_${subdir}" ${Boost_LIBRARIES} )
+ 		TARGET_LINK_LIBRARIES(boot "pkg_${subdir}")
+ 		INSTALL(TARGETS "pkg_${subdir}" DESTINATION ${YADE_LIB_PATH})
+@@ -1512,7 +1540,11 @@ FOREACH(subdir ${SUBDIRS_PRE})
+ 		MESSAGE(" + " ${subdir})
+ 		FILE(GLOB_RECURSE files "preprocessing/${subdir}/*.cpp")
+ 		ADD_LIBRARY("pre_${subdir}" SHARED ${files})
+-		SET_TARGET_PROPERTIES("pre_${subdir}"  PROPERTIES LINK_FLAGS "-Wl,--as-needed" )
++		IF(APPLE)
++			TARGET_LINK_LIBRARIES("pre_${subdir}" yade ${PYTHON_LIBRARIES})
++		ELSE()
++			SET_TARGET_PROPERTIES("pre_${subdir}" PROPERTIES LINK_FLAGS "-Wl,--as-needed")
++		ENDIF()
+ 		TARGET_LINK_LIBRARIES("pre_${subdir}" ${Boost_LIBRARIES} )
+ 		TARGET_LINK_LIBRARIES(boot "pre_${subdir}")
+ 		INSTALL(TARGETS "pre_${subdir}" DESTINATION ${YADE_LIB_PATH})
+@@ -1535,13 +1567,20 @@ FOREACH(subdir ${SUBDIRS_PRE})
+ 		MESSAGE(" + " ${subdir})
+ 		FILE(GLOB_RECURSE files "postprocessing/${subdir}/*.cpp")
+ 		ADD_LIBRARY("post_${subdir}" SHARED ${files})
+-		SET_TARGET_PROPERTIES("post_${subdir}"  PROPERTIES LINK_FLAGS "-Wl,--as-needed" )
++		IF(APPLE)
++			TARGET_LINK_LIBRARIES("post_${subdir}" yade ${PYTHON_LIBRARIES})
++		ELSE()
++			SET_TARGET_PROPERTIES("post_${subdir}" PROPERTIES LINK_FLAGS "-Wl,--as-needed")
++		ENDIF()
+ 		TARGET_LINK_LIBRARIES("post_${subdir}" ${Boost_LIBRARIES} )
+ 		TARGET_LINK_LIBRARIES(boot "post_${subdir}")
+ 		INSTALL(TARGETS "post_${subdir}" DESTINATION ${YADE_LIB_PATH})
+ 	ENDIF()
+ ENDFOREACH()
+ 
++IF(ENABLE_GUI AND TARGET post_image)
++  TARGET_INCLUDE_DIRECTORIES(post_image PRIVATE ${QGLVIEWER_INCLUDE_DIR})
++ENDIF()
+ IF(NOT "vtk" IN_LIST disabled_pkgs_list)
+ 	TARGET_LINK_LIBRARIES(post_vtk ${VTK_LIBRARIES})
+ ENDIF()
+diff --git a/cMake/FindMissingVersions.cmake b/cMake/FindMissingVersions.cmake
+index 0cbed44..2db25ce 100644
+--- a/cMake/FindMissingVersions.cmake
++++ b/cMake/FindMissingVersions.cmake
+@@ -27,7 +27,7 @@ message( STATUS "Architecture: ${ARCHITECTURE}" )
+ ##### I have downloaded all available freeglut versions and did on them:
+ #####       find -type f -name "freeglut_std.h" -exec md5sum {} \;
+ 
+-IF(ENABLE_GUI)
++IF(ENABLE_GUI AND NOT APPLE)
+ FIND_PACKAGE(GLUT)
+ find_path(FORCE_FREEGLUT_PATH freeglut_std.h ${GLUT_INCLUDE_DIR}/GL "/usr/include/GL")
+ message(STATUS "Found freeglut: ${FORCE_FREEGLUT_PATH}")
+@@ -80,7 +80,7 @@ IF(_FORCE_FREEGLUT_VALUES)
+ 	ADD_DEFINITIONS("-DFREEGLUT_VERSION_MAJOR=${FREEGLUT_VERSION_MAJOR}")
+ 	MESSAGE(STATUS "freegult version is ${FREEGLUT_VERSION_STR}")
+ ENDIF(_FORCE_FREEGLUT_VALUES)
+-ENDIF(ENABLE_GUI)
++ENDIF()
+ 
+ ## Add below md5sums of other source files if necessary.
+ 
+diff --git a/cMake/YadePythonHelpers.cmake b/cMake/YadePythonHelpers.cmake
+index 9f189a9..86d5573 100644
+--- a/cMake/YadePythonHelpers.cmake
++++ b/cMake/YadePythonHelpers.cmake
+@@ -138,7 +138,7 @@ FUNCTION(FIND_PYTHON_PACKAGES)
+ 		ENDIF(ENABLE_LOGGER)
+ 		IF(Boost_FOUND)
+ 			# for some reason boost_python37 is found but not linked with boost 1.71, we add it here (is it a specific issue within NIX?)
+-			IF (${Boost_VERSION} GREATER 107100 OR ${Boost_VERSION} EQUAL 107100) #maybe it should start at boost 1.67?
++			IF (NOT APPLE AND Boost_VERSION GREATER_EQUAL 107100) #maybe it should start at boost 1.67?
+ 				MESSAGE("Boost_VERSION=${Boost_VERSION}, adding boost_python${PYTHON_VERSION_MAJOR}${PYTHON_VERSION_MINOR} lib")
+ 				SET(Boost_LIBRARIES "${Boost_LIBRARIES};libboost_python${PYTHON_VERSION_MAJOR}${PYTHON_VERSION_MINOR}.so")
+ 
+@@ -162,9 +162,13 @@ FUNCTION(FIND_PYTHON_PACKAGES)
+ 	# END find Boost for py_version
+ 
+ 	# Find Python modules and set the version variable in the parent scope which is CMakeLists.txt
+-	SET(YADE_PYTHON_MODULES IPython numpy matplotlib pygraphviz sphinx tkinter)
+-	IF(ENABLE_GUI)
+-		LIST(APPEND YADE_PYTHON_MODULES Xlib)
++	IF(APPLE)
++		SET(YADE_PYTHON_MODULES IPython numpy matplotlib tkinter)
++	ELSE()
++		SET(YADE_PYTHON_MODULES IPython numpy matplotlib pygraphviz sphinx tkinter)
++		IF(ENABLE_GUI)
++			LIST(APPEND YADE_PYTHON_MODULES Xlib)
++		ENDIF()
+ 	ENDIF()
+ 	FOREACH(module IN LISTS YADE_PYTHON_MODULES)
+ 		IF(${module} MATCHES "tkinter" AND ${PYTHON_VERSION_MAJOR} EQUAL 2)
+diff --git a/core/main/main.py.in b/core/main/main.py.in
+index d17af80..8fe0685 100644
+--- a/core/main/main.py.in
++++ b/core/main/main.py.in
+@@ -371,7 +371,9 @@ if gui:
+ 			return False
+ 	qtPlatform = os.environ.get('QT_QPA_PLATFORM', '').split(':', 1)[0]
+ 	hasWaylandDisplay = (gui in ('qt5', 'qt6')) and bool(os.environ.get('WAYLAND_DISPLAY'))
+-	if qtPlatform.startswith('wayland'):
++	if sys.platform == 'darwin' and qtPlatform in ('', 'cocoa'):
++		yade.runtime.hasDisplay = True
++	elif qtPlatform.startswith('wayland'):
+ 		yade.runtime.hasDisplay = hasWaylandDisplay
+ 	elif qtPlatform == 'xcb':
+ 		yade.runtime.hasDisplay = hasXDisplay()
+diff --git a/gui/CMakeLists.txt b/gui/CMakeLists.txt
+index cefb521..9dfb03c 100644
+--- a/gui/CMakeLists.txt
++++ b/gui/CMakeLists.txt
+@@ -4,8 +4,11 @@ IF(ENABLE_GUI)
+   SET(_GLViewer_SOURCE_FILES qt5/GLViewer.cpp;qt5/_GLViewer.cpp;qt5/OpenGLManager.cpp;qt5/GLViewerDisplay.cpp;qt5/GLViewerMouse.cpp)
+   ADD_LIBRARY(_GLViewer SHARED ${_GLViewer_SOURCE_FILES})
+   SET_TARGET_PROPERTIES(_GLViewer PROPERTIES PREFIX "")
++  IF(APPLE)
++    SET_TARGET_PROPERTIES(_GLViewer PROPERTIES SUFFIX ".so")
++  ENDIF()
+   TARGET_LINK_LIBRARIES(_GLViewer ${YADE_QT_TARGETS}
+-                                  ${FREEGLUT_LIBRARY} ${OPENGL_LIBRARY}
++                                  ${YADE_GLUT_LIBRARY} ${OPENGL_LIBRARY}
+                                   ${QGLVIEWER_LIBRARIES}
+                                   ${Boost_LIBRARIES} ${PYTHON_LIBRARIES})
+   IF(GL2PS_FOUND AND ENABLE_GL2PS)
+diff --git a/gui/qt5/GLViewerDisplay.cpp b/gui/qt5/GLViewerDisplay.cpp
+index a1baae5..952dea2 100644
+--- a/gui/qt5/GLViewerDisplay.cpp
++++ b/gui/qt5/GLViewerDisplay.cpp
+@@ -441,7 +441,7 @@ void GLViewer::postDraw()
+ 			std::ostringstream oss;
+ 			oss << "#" << rb->iter;
+ 			if (rb->stopAtIter > rb->iter)
+-				oss << " (" << setiosflags(ios::fixed) << setw(3) << setprecision(1) << setfill('0') << (100. * rb->iter) / rb->stopAtIter
++				oss << " (" << std::fixed << std::setw(3) << std::setprecision(1) << std::setfill('0') << (100. * rb->iter) / rb->stopAtIter
+ 				    << "%)";
+ 			QGLViewer::drawText(x, y, oss.str().c_str());
+ 			y -= lineHt;
+diff --git a/lib/opengl/OpenGLWrapper.hpp b/lib/opengl/OpenGLWrapper.hpp
+index 9e1b7a6..ef2077f 100644
+--- a/lib/opengl/OpenGLWrapper.hpp
++++ b/lib/opengl/OpenGLWrapper.hpp
+@@ -14,8 +14,13 @@
+ // This is included first.
+ #include <QtGui/qopengl.h>
+ // We have to make sure to use the OpenGL version shipped with QT, otherwise we may end up with strange conflicts and crashes. Se we don't #include <GL/gl.h>
++#ifdef __APPLE__
++#include <OpenGL/glu.h>
++#include <GLUT/glut.h>
++#else
+ #include <GL/glu.h>
+ #include <GL/glut.h>
++#endif
+ 
+ #include <lib/base/Math.hpp>
+ #include <type_traits>
+diff --git a/pkg/common/OpenGLRenderer.cpp b/pkg/common/OpenGLRenderer.cpp
+index c422e41..648fe4c 100644
+--- a/pkg/common/OpenGLRenderer.cpp
++++ b/pkg/common/OpenGLRenderer.cpp
+@@ -11,6 +11,9 @@
+ #include <core/Aabb.hpp>
+ #include <core/Scene.hpp>
+ #include <core/Timing.hpp>
++#ifdef __APPLE__
++#include <filesystem>
++#endif
+ 
+ namespace yade { // Cannot have #include directive inside.
+ 
+@@ -42,7 +45,17 @@ void OpenGLRenderer::init()
+ 
+ 	static bool glutInitDone = false;
+ 	if (!glutInitDone) {
++#ifdef __APPLE__
++		static char programName[] = "yade";
++		static char* arguments[] = { programName, nullptr };
++		int argumentCount = 1;
++		// Apple's GLUT changes to the app bundle's resources directory.
++		const auto workingDirectory = std::filesystem::current_path();
++		glutInit(&argumentCount, arguments);
++		std::filesystem::current_path(workingDirectory);
++#else
+ 		glutInit(&Omega::instance().origArgc, Omega::instance().origArgv);
++#endif
+ 		/* transparent spheres (still not working): glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH | GLUT_MULTISAMPLE | GLUT_ALPHA); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE); */
+ 		glutInitDone = true;
+ 	}
+diff --git a/py/CMakeLists.txt b/py/CMakeLists.txt
+index 385d1eb..69174a4 100644
+--- a/py/CMakeLists.txt
++++ b/py/CMakeLists.txt
+@@ -1,3 +1,8 @@
++IF(APPLE)
++  # CPython imports extension modules with a .so suffix on macOS.
++  SET(CMAKE_SHARED_LIBRARY_SUFFIX ".so")
++ENDIF()
++
+ #==================pygts=========================================
+ IF(ENABLE_GTS)
+   find_python_module(gts)
+@@ -33,6 +38,9 @@ INSTALL(FILES ${filesFEMxDEM} DESTINATION ${YADE_PY_PATH}/yade/FEMxDEM)
+ ADD_LIBRARY(_libVersions SHARED "${CMAKE_CURRENT_SOURCE_DIR}/_libVersions.cpp")
+ SET_TARGET_PROPERTIES(_libVersions PROPERTIES PREFIX "")
+ TARGET_LINK_LIBRARIES(_libVersions ${VTK_LIBRARIES})
++IF(APPLE AND ENABLE_GUI)
++  TARGET_LINK_LIBRARIES(_libVersions Qt${YADE_QT_VERSION_MAJOR}::Core)
++ENDIF()
+ TARGET_INCLUDE_DIRECTORIES(_libVersions PUBLIC ${YADE_QT_INCLUDE_DIRS} ${QGLVIEWER_INCLUDE_DIR})
+ INSTALL(TARGETS _libVersions DESTINATION "${YADE_PY_PATH}/yade/")
+ 
+diff --git a/py/__init__.py.in b/py/__init__.py.in
+index cd7a64e..3c5336c 100644
+--- a/py/__init__.py.in
++++ b/py/__init__.py.in
+@@ -39,6 +39,7 @@ import os,os.path
+ from yade import config
+ # find plugins recursively
+ plugins=[]
++plugin_suffix = '.dylib' if sys.platform == 'darwin' else '.so'
+ # might add followlinks=True to os.walk, for python>=2.6
+ for root,dirs,files in os.walk(config.libDir):
+ 	# skip any directory named 'dbg' in the non-debug build
+@@ -46,7 +47,7 @@ for root,dirs,files in os.walk(config.libDir):
+ 	for f in files:
+ 		# ouch, ugly!
+ 		#if not config.debug and '/dbg/' in root: continue
+-		if not (f.startswith('lib') and f.endswith('.so')): continue
++		if not (f.startswith('lib') and f.endswith(plugin_suffix)): continue
+ 		plugin=os.path.join(config.libDir,root,f)
+ 		plugins.append(plugin)
+ if 'YADE_DEBUG' in os.environ:
+diff --git a/py/_libVersions.cpp b/py/_libVersions.cpp
+index 90a5710..58501ec 100644
+--- a/py/_libVersions.cpp
++++ b/py/_libVersions.cpp
+@@ -111,6 +111,9 @@ py::list qtVer() { return {}; }
+ 
+ // 4. freeglut
+ #ifdef YADE_OPENGL
++#ifdef __APPLE__
++py::list glVer() { return {}; } // macOS uses the system GLUT framework.
++#else
+ // NOTE: maybe we should someday switch from freeglut3-dev to libglfw3-dev, https://www.glfw.org/
+ #include <GL/freeglut.h>
+ #include <GL/glext.h> // debian package 13.0.6
+@@ -122,6 +125,7 @@ py::list glVer()
+ 	ret.append(boost::lexical_cast<std::string>(GL_GLEXT_VERSION));
+ 	return ret;
+ }
++#endif
+ // 5. qglviewer
+ #include <QGLViewer/config.h>
+ py::list qglviewerVer()
+diff --git a/py/high-precision/_math.cpp b/py/high-precision/_math.cpp
+index d09216e..5343814 100644
+--- a/py/high-precision/_math.cpp
++++ b/py/high-precision/_math.cpp
+@@ -274,58 +274,58 @@ template <int N> struct IfConstexprForSlowFunctions<N, true> {
+ 	}
+ };
+ 
+-template <int, bool> struct IfConstexprForEigen;
++template <int N, bool, typename Scalar = RealHP<N>> struct IfConstexprForEigen;
+ 
+ //#ifndef __clang__ // problem with clang 9.0.1-12. It tries to instatinate an explicitly illegal/disabled code. Produces errors that some types don't exist. But they shouldn't exist.
+-template <int N> struct IfConstexprForEigen<N, true> {
++template <int N, typename Scalar> struct IfConstexprForEigen<N, true, Scalar> {
+ 	static void work(const py::scope& scopeHP, const long& defprec)
+ 	{
+ 		py::scope HPn(scopeHP);
+ 		py::def("highest",
+-		        Eigen::NumTraits<RealHP<N>>::highest,
++		        Eigen::NumTraits<Scalar>::highest,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` returns the largest finite value of the ``Real`` type. Wraps `std::numeric_limits<Real>::max() <https://en.cppreference.com/w/cpp/types/numeric_limits/max>`__ function.)""");
+ 		py::def("lowest",
+-		        Eigen::NumTraits<RealHP<N>>::lowest,
++		        Eigen::NumTraits<Scalar>::lowest,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` returns the lowest (negative) finite value of the ``Real`` type. Wraps `std::numeric_limits<Real>::lowest() <https://en.cppreference.com/w/cpp/types/numeric_limits/lowest>`__ function.)""");
+ 
+ 		py::def("Pi",
+-		        Eigen::NumTraits<RealHP<N>>::Pi,
++		        Eigen::NumTraits<Scalar>::Pi,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` The `π constant <https://en.wikipedia.org/wiki/Pi>`__, exposed to python for :ysrc:`testing <py/tests/testMath.py>` of :ysrc:`eigen numerical traits<lib/high-precision/EigenNumTraits.hpp>`.)""");
+ 		py::def("Euler",
+-		        Eigen::NumTraits<RealHP<N>>::Euler,
++		        Eigen::NumTraits<Scalar>::Euler,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` The `Euler–Mascheroni constant <https://en.wikipedia.org/wiki/Euler%E2%80%93Mascheroni_constant>`__, exposed to python for :ysrc:`testing <py/tests/testMath.py>` of :ysrc:`eigen numerical traits<lib/high-precision/EigenNumTraits.hpp>`.)""");
+ 		py::def("Log2",
+-		        Eigen::NumTraits<RealHP<N>>::Log2,
++		        Eigen::NumTraits<Scalar>::Log2,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` natural logarithm of 2, exposed to python for :ysrc:`testing <py/tests/testMath.py>` of :ysrc:`eigen numerical traits<lib/high-precision/EigenNumTraits.hpp>`.)""");
+ 		py::def("Catalan",
+-		        Eigen::NumTraits<RealHP<N>>::Catalan,
++		        Eigen::NumTraits<Scalar>::Catalan,
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` The `catalan constant <https://en.wikipedia.org/wiki/Catalan%27s_constant>`__, exposed to python for :ysrc:`testing <py/tests/testMath.py>` of :ysrc:`eigen numerical traits<lib/high-precision/EigenNumTraits.hpp>`.)""");
+ 
+ 		py::def("epsilon",
+-		        static_cast<RealHP<N> (*)(long)>(&Eigen::NumTraits<RealHP<N>>::epsilon),
++		        static_cast<Scalar (*)(long)>(&Eigen::NumTraits<Scalar>::epsilon),
+ 		        (py::arg("Precision") = defprec),
+ 		        R"""(:return: ``Real`` returns the difference between ``1.0`` and the next representable value of the ``Real`` type. Wraps `std::numeric_limits<Real>::epsilon() <https://en.cppreference.com/w/cpp/types/numeric_limits/epsilon>`__ function.)""");
+ 		py::def("epsilon",
+-		        static_cast<RealHP<N> (*)(const RealHP<N>&)>(&Eigen::NumTraits<RealHP<N>>::epsilon),
++		        static_cast<Scalar (*)(const Scalar&)>(&Eigen::NumTraits<Scalar>::epsilon),
+ 		        (py::arg("x")),
+ 		        R"""(:return: ``Real`` returns the difference between ``1.0`` and the next representable value of the ``Real`` type. Wraps `std::numeric_limits<Real>::epsilon() <https://en.cppreference.com/w/cpp/types/numeric_limits/epsilon>`__ function.)""");
+ 		py::def("isEqualFuzzy",
+-		        static_cast<bool (*)(const RealHP<N>&, const RealHP<N>&, const RealHP<N>&)>(&Eigen::internal::isEqualFuzzy),
++		        static_cast<bool (*)(const Scalar&, const Scalar&, const Scalar&)>(&Eigen::internal::isEqualFuzzy),
+ 		        R"""(:return: ``bool``, ``True`` if the absolute difference between two numbers is smaller than `std::numeric_limits<Real>::epsilon() <https://en.cppreference.com/w/cpp/types/numeric_limits/epsilon>`__)""");
+ 		py::def("smallest_positive",
+-		        static_cast<RealHP<N> (*)()>(&Eigen::NumTraits<RealHP<N>>::smallest_positive),
++		        static_cast<Scalar (*)()>(&Eigen::NumTraits<Scalar>::smallest_positive),
+ 		        R"""(:return: ``Real`` the smallest number greater than zero. Wraps `std::numeric_limits<Real>::min() <https://en.cppreference.com/w/cpp/types/numeric_limits/min>`__)""");
+ 	}
+ };
+ //#endif
+ 
+-template <int N> struct IfConstexprForEigen<N, false> {
++template <int N, typename Scalar> struct IfConstexprForEigen<N, false, Scalar> {
+ 	static void work(const py::scope& scopeHP, const long& defprec)
+ 	{
+ 		py::scope HPn(scopeHP);
+@@ -847,7 +847,7 @@ template <int N, bool registerConverters> struct RegisterRealHPMath {
+ 
+ 		//#if defined(YADE_EIGEN_NUM_TRAITS_HPP) or defined(EIGEN_MPREALSUPPORT_MODULE_H)
+ 		// The 'if constexpr(…)' is not working for C++14. So I have to simulate it using templates. Otherwise compiler will try to access non-existing types.
+-		IfConstexprForEigen<N, (std::numeric_limits<RealHP<N>>::digits >= std::numeric_limits<long double>::digits)>::work(scopeHP, defprec);
++		IfConstexprForEigen<N, (std::numeric_limits<RealHP<N>>::digits > std::numeric_limits<double>::digits)>::work(scopeHP, defprec);
+ 
+ 		py::def("dummy_precision",
+ 		        Eigen::NumTraits<RealHP<N>>::dummy_precision,
+diff --git a/py/high-precision/_minieigenHP.cpp b/py/high-precision/_minieigenHP.cpp
+index 65743f8..51b1e0e 100644
+--- a/py/high-precision/_minieigenHP.cpp
++++ b/py/high-precision/_minieigenHP.cpp
+@@ -34,16 +34,16 @@ using namespace ::yade::MathEigenTypes;
+ 
+ CREATE_CPP_LOCAL_LOGGER("_minieigenHP.cpp")
+ 
+-template <int N, bool> struct RegHelper {
++template <typename Scalar, typename Complex, bool> struct RegHelper {
+ 	static void work(const py::scope& /* topScope */) { };
+ };
+ 
+-template <int N> struct RegHelper<N, true> {
++template <typename Scalar, typename Complex> struct RegHelper<Scalar, Complex, true> {
+ 	static void work(const py::scope& topScope)
+ 	{
+ 		py::scope top(topScope);
+-		ArbitraryComplex_from_python<ComplexHP<N>>();
+-		ArbitraryReal_from_python<RealHP<N>>();
++		ArbitraryComplex_from_python<Complex>();
++		ArbitraryReal_from_python<Scalar>();
+ 	};
+ };
+ 
+@@ -53,7 +53,7 @@ template <int N, bool registerConverters> struct RegisterEigenHP {
+ 	static void work(const py::scope& topScope, const py::scope& scopeHP)
+ 	{
+ 		constexpr bool notDuplicate = not((N == 1) and registerConverters);
+-		RegHelper<N, (/* notDuplicate and */ (std::numeric_limits<RealHP<N>>::digits10 >= 18))>::work(topScope);
++		RegHelper<RealHP<N>, ComplexHP<N>, (std::numeric_limits<RealHP<N>>::digits10 >= 18)>::work(topScope);
+ 		py::scope HPn(scopeHP);
+ 		if (std::numeric_limits<RealHP<N>>::digits10 >= 18) {
+ 			expose_math_Complex<N>(notDuplicate, topScope);
+diff --git a/py/tests/__init__.py b/py/tests/__init__.py
+index 802da3a..c7792cc 100644
+--- a/py/tests/__init__.py
++++ b/py/tests/__init__.py
+@@ -2,6 +2,7 @@
+ # 2009 © Václav Šmilauer <eudoxos@arcig.cz>
+ """All defined functionality tests for yade."""
+ import unittest, inspect, sys
++from yade import config
+ 
+ # add any new test suites to the list here, so that they are picked up by testAll
+ # yapf: disable
+@@ -24,12 +25,15 @@ allTests = [
+ # yapf: enable
+ 
+ # add any new yade module (ugly...)
+-import yade.export, yade.linterpolation, yade.log, yade.pack, yade.plot, yade.post2d, yade.timing, yade.utils, yade.ymport, yade.geom, yade.gridpfacet, yade.libVersions, yade.mpy
++import yade.export, yade.linterpolation, yade.log, yade.pack, yade.plot, yade.post2d, yade.timing, yade.utils, yade.ymport, yade.geom, yade.gridpfacet, yade.libVersions
+ 
+ allModules = (
+         yade.export, yade.linterpolation, yade.log, yade.pack, yade.plot, yade.post2d, yade.timing, yade.utils, yade.ymport, yade.geom, yade.gridpfacet,
+-        yade.libVersions, yade.mpy
++        yade.libVersions
+ )
++if "MPI" in config.features:
++	import yade.mpy
++	allModules += (yade.mpy,)
+ try:
+ 	import yade.qt
+ 	allModules += (yade.qt,)
+diff --git a/py/tests/core.py b/py/tests/core.py
+index 82ef17c..cae2e6c 100644
+--- a/py/tests/core.py
++++ b/py/tests/core.py
+@@ -327,13 +327,10 @@ class TestMatchMaker(unittest.TestCase):
+ 					return
+ 				else:
+ 					raise e
+-		self.assertTrue((atan(O.interactions[id11, id12].phys.tangensOfFrictionAngle) - 0.1) == 0)
+-		if (yade.math.needsMpmathAtN(1)):
+-			# looks like with high precision there are some dangling bits at the end
+-			self.assertAlmostEqual(atan(O.interactions[id21, id22].phys.tangensOfFrictionAngle), 0.2)
+-		else:
+-			self.assertTrue((atan(O.interactions[id21, id22].phys.tangensOfFrictionAngle) - 0.2) == 0)
+-		self.assertTrue((atan(O.interactions[id31, id32].phys.tangensOfFrictionAngle) - 0.3) == 0)
++		# The atan(tan(angle)) round trip may differ by a few ulps across math libraries.
++		self.assertAlmostEqual(atan(O.interactions[id11, id12].phys.tangensOfFrictionAngle), 0.1, places=14)
++		self.assertAlmostEqual(atan(O.interactions[id21, id22].phys.tangensOfFrictionAngle), 0.2, places=14)
++		self.assertAlmostEqual(atan(O.interactions[id31, id32].phys.tangensOfFrictionAngle), 0.3, places=14)
+ 
+ 		# Use Real("…") to construct the numbers to ensure we have full precision.
+ 		self.assertTrue(round(O.interactions[id11, id12].phys.cn, 3) - Real("0.26") == 0)
