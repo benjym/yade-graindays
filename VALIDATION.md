@@ -2,7 +2,7 @@
 
 The release scope is examples 1–7 on Apple Silicon. The macOS 26.7.2 runner poured the Tahoe bottle through the public Brewfile and passed the Homebrew formula test. The corrected macOS 27 build also passed the workshop checks on macOS 27.2.1. The Cocoa checks opened a 3D view and advanced each simulation. Both slope examples also wrote VTK data in Cocoa.
 
-The Tahoe checks included a rendered frame from the Cocoa viewer, a 10,000-step mechanics simulation, and VTK export and readback. [View the Tahoe test run.](https://github.com/benjym/yade-graindays/actions/runs/47744892696)
+The Tahoe checks included a rendered frame from the Cocoa viewer, a 10,000-step mechanics simulation, and VTK export and readback. Version `2026.1.0.2` also starts Example 1 in an interactive terminal, advances the simulation, and checks that the live plot refreshes with the new data. [View the Tahoe test run.](https://github.com/benjym/yade-graindays/actions/runs/47752858603)
 
 | Example | Additional checks |
 |---|---|
