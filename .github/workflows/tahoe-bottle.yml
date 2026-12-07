@@ -3,7 +3,7 @@ name: Build and test Tahoe bottle
 on:
   workflow_dispatch:
   push:
-    branches: [tahoe-bottle]
+    branches: [tahoe-bottle, tahoe-repack]
 
 permissions:
   contents: read
@@ -25,9 +25,17 @@ jobs:
           sw_vers
           test "$(uname -m)" = arm64
           test "$(sw_vers -productVersion | cut -d. -f1)" = 26
-          brew install cmake ninja eigen@3 boost-python3 qtbase vtk python@3.15 python-tk@3.15
+          if [[ "$GITHUB_REF_NAME" == tahoe-repack ]]; then
+            brew install vtk python@3.15
+          else
+            brew install cmake ninja eigen@3 boost-python3 qtbase vtk python@3.15 python-tk@3.15
+          fi
       - name: Build and bottle YADE
+        if: github.ref_name != 'tahoe-repack'
         run: bash scripts/build-tahoe.sh
+      - name: Repack the completed Tahoe build with its VTK libraries
+        if: github.ref_name == 'tahoe-repack'
+        run: bash scripts/repair-tahoe-runtime.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: yade-tahoe-arm64

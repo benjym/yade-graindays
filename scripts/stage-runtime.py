@@ -84,7 +84,7 @@ exec "$python" -s "$prefix/libexec/{entry.name}" "$@"
 
 def relocate_vtk_and_viewer(prefix, vtk_prefix, viewer):
     private_libs = prefix / 'libexec' / 'native'
-    private_libs.mkdir()
+    private_libs.mkdir(exist_ok=True)
     native_bins = tuple(mach_o_files(prefix / 'lib'))
     copied = {}
     if viewer:
@@ -95,20 +95,28 @@ def relocate_vtk_and_viewer(prefix, vtk_prefix, viewer):
 
     def vtk_library(reference):
         reference_path = Path(reference)
-        return reference_path.name.startswith('libvtk') and reference_path.is_absolute() and '/vtk/' in reference
+        return reference_path.name.startswith('libvtk') and (
+            reference.startswith('@rpath/') or (reference_path.is_absolute() and '/vtk/' in reference)
+        )
 
-    pending = list(native_bins)
+    pending = [*native_bins, *sorted(mach_o_files(private_libs))]
+    scanned = set()
     while pending:
-        for reference in dependencies(pending.pop()):
+        binary = pending.pop()
+        if binary in scanned:
+            continue
+        scanned.add(binary)
+        for reference in dependencies(binary):
             if reference in copied or not vtk_library(reference):
                 continue
             source = vtk_prefix / 'lib' / Path(reference).name
             target = private_libs / source.name
-            shutil.copy2(source, target)
+            if not target.exists():
+                shutil.copy2(source, target)
             copied[reference] = target
             pending.append(target)
 
-    staged_paths = set(copied.values())
+    staged_paths = set(mach_o_files(private_libs))
     for file in (*native_bins, *sorted(staged_paths)):
         refs = tuple(dependencies(file))
         flags = []
@@ -129,6 +137,8 @@ def relocate_vtk_and_viewer(prefix, vtk_prefix, viewer):
     formulas = set()
     for file in mach_o_files(prefix):
         for ref in dependencies(file):
+            if vtk_library(ref) and not (file.parent == private_libs and ref == f'@rpath/{file.name}'):
+                raise ValueError(f'Unresolved VTK dependency {ref} in {file}')
             if ref.startswith(('/Users/', '/private/tmp/', '/opt/homebrew/opt/vtk/')):
                 raise ValueError(f'Unexpected local runtime dependency {ref} in {file}')
             if ref.startswith('/opt/homebrew/opt/'):
