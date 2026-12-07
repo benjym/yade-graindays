@@ -15,15 +15,17 @@ For YADE alone, run `brew tap benjym/graindays https://github.com/benjym/yade-gr
 
 ## Run a workshop example
 
-Download and unzip the [GrainDays examples from GitLab](https://gitlab.com/klausthoeni/graindays-examples/-/archive/7cc344e71e2167fb51712a122d77d5b1d3b7f8e8/graindays-examples-7cc344e71e2167fb51712a122d77d5b1d3b7f8e8.zip). This snapshot contains the files used for the workshop validation.
+1. Download the [GrainDays examples ZIP](https://gitlab.com/klausthoeni/graindays-examples/-/archive/7cc344e71e2167fb51712a122d77d5b1d3b7f8e8/graindays-examples-7cc344e71e2167fb51712a122d77d5b1d3b7f8e8.zip) and unzip it in Finder.
+2. Open Terminal. Type `cd` followed by a space, drag the extracted `example01` folder into Terminal, and press Return.
+3. Run the bouncing ball example.
 
-Open a terminal in the extracted `example01` folder to run the bouncing ball example.
+   ```sh
+   yade example01_bouncingball.py
+   ```
 
-```sh
-yade example01_bouncingball.py
-```
+4. Click **Play** in the YADE Controller to start the simulation.
 
-Run each script from its own folder so it can find its input files and keep its outputs together. The controller and viewer use macOS's native Cocoa windowing. The program also accepts `-n` for running a script without a window. Help links open in the system browser.
+Run each script from its own folder so it can find its input files and keep its outputs together. To run the bouncing ball without opening windows, use `yade -n -x example01_bouncingball.py`.
 
 See [the validation report](VALIDATION.md) for results for examples 1–7 and the status of Example 8.
 

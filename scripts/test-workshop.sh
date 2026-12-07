@@ -17,6 +17,12 @@ export PYTHONFAULTHANDLER=1 PYTHONUNBUFFERED=1
 export YADE_NO_REMOTE=1
 unset DISPLAY WAYLAND_DISPLAY
 
+cp -R "$workshop/example01" "$workshop/cocoa/interactive"
+(
+  cd "$workshop/cocoa/interactive"
+  "$repo_dir/scripts/test-interactive-yade.exp" "$yade" example01_bouncingball.py
+)
+
 for number in 01 02 03 04 05 06 07; do
   cp -R "$workshop/example$number" "$workshop/cocoa/"
   (

@@ -1,0 +1,211 @@
+--- a/py/plot.py
++++ b/py/plot.py
+@@ -24,7 +24,7 @@
+ 		import warnings
+ 		warnings.warn("PIL (python-imaging package) must be installed to use yade.plot")
+ 
+-import matplotlib, os, time, math, itertools
++import matplotlib, os, sys, time, math, itertools
+ from cycler import cycler
+ 
+ # running in batch
+@@ -324,7 +324,7 @@
+ 
+ 
+ def setLiveForceAlwaysUpdate(forceLiveUpdate):
+-	"The :yref:`yade.plot.liveInterval` and :yref:`yade.plot.live` control live refreshing of the plot during calculations. The refreshing is done in a separate thread, so that it does not interfere with calculations. Drawing the data will not work when at exactly the same time it is being updated in other thread. Use ``yade.plot.setLiveForceAlwaysUpdate(True)`` if you want calculations to **PAUSE** during the plot updates. This function returns current ``bool`` value of forced updates if the call was a success, otherwise it returns a ``str`` with explanation why it failed. It is guaranteed to work if simulation was paused with :yref:`O.pause()<Omega.pause>` call."
++	"The :yref:`yade.plot.liveInterval` and :yref:`yade.plot.live` control live refreshing of the plot during calculations. On macOS with a Qt backend, redraws run on the GUI event loop. Other backends use a separate refresh thread. Drawing the data will not work when at exactly the same time it is being updated in other thread. Use ``yade.plot.setLiveForceAlwaysUpdate(True)`` if you want calculations to **PAUSE** during the plot updates. This function returns current ``bool`` value of forced updates if the call was a success, otherwise it returns a ``str`` with explanation why it failed. It is guaranteed to work if simulation was paused with :yref:`O.pause()<Omega.pause>` call."
+ 	if (plotSyncLock.acquire(blocking=False)):
+ 		global liveForceAlwaysUpdate
+ 		liveForceAlwaysUpdate = forceLiveUpdate
+@@ -471,6 +471,7 @@
+ 
+ currLineRefs = []
+ liveTimeStamp = 0  # timestamp when live update was started, so that the old thread knows to stop if that changes
++_livePlotTimer = None
+ nan = float('nan')
+ 
+ 
+@@ -609,77 +610,86 @@
+ def liveUpdate(timestamp):
+ 	global liveTimeStamp
+ 	liveTimeStamp = timestamp
+-	while True:
+-		if not live or liveTimeStamp != timestamp:
+-			return
+-		figs, axes, linesData = set(), set(), set()
+-		for l in currLineRefs:
+-			l.update()
+-			figs.add(l.line.get_figure())
+-			axes.add(l.line.axes)
+-			linesData.add(id(l.ydata))
+-		# find callables in y specifiers, create new lines if necessary
+-		for ax in axes:
+-			if not hasattr(ax, 'yadeYFuncs') or not ax.yadeYFuncs:
+-				continue  # not defined of empty
+-			yy = set()
+-			for f in ax.yadeYFuncs:
+-				if callable(f):
+-					yy.update(f())
+-				elif hasattr(f, 'keys'):
+-					yy.update(list(f.keys()))
+-				else:
+-					raise ValueError("Internal error: ax.yadeYFuncs items must be callables or dictionary-like objects and nothing else.")
+-			#print 'callables y names:',yy
+-			news = yy - ax.yadeYNames
+-			if not news:
+-				continue
+-			for new in news:
+-				ax.yadeYNames.add(new)
+-				if new in list(data.keys()) and id(data[new]) in linesData:
+-					continue  # do not add when reloaded and the old lines are already there
+-				print('yade.plot: creating new line for', new)
+-				if not new in list(data.keys()):
+-					data[new] = len(data[ax.yadeXName]) * [nan]  # create data entry if necessary
+-				#print 'data',len(data[ax.yadeXName]),len(data[new]),data[ax.yadeXName],data[new]
+-				line, = ax.plot(data[ax.yadeXName], data[new], label=xlateLabel(new))  # no line specifier
+-				line2, = ax.plot([], [], color=line.get_color(), alpha=afterCurrentAlpha)
+-				scatterPt = (0 if len(data[ax.yadeXName]) == 0 or math.isnan(data[ax.yadeXName][current]) else
+-				             data[ax.yadeXName][current]), (0 if len(data[new]) == 0 or math.isnan(data[new][current]) else data[new][current])
+-				scatter = ax.scatter(scatterPt[0], scatterPt[1], s=60, color=line.get_color(), **scatterMarkerKw)
+-				currLineRefs.append(LineRef(line, scatter, line2, data[ax.yadeXName], data[new]))
+-				ax.set_ylabel(ax.get_ylabel() + (', ' if ax.get_ylabel() else '') + xlateLabel(new))
+-			# it is possible that the legend has not yet been created
+-			l = ax.legend(loc=ax.yadeLabelLoc)
+-			if hasattr(l, 'draggable'):
+-				l.draggable(True)
+-		if autozoom:
+-			if (liveForceAlwaysUpdate):
+-				plotSyncLock.acquire()
+-			for ax in axes:
+-				try:
+-					## Note about https://gitlab.com/yade-dev/trunk/-/issues/110 , we can see that the data (x,y) to plot has correct sizes:
+-					#print("1st line sizes: ", len(ax.lines[0]._x), len(ax.lines[0]._y)) # ← e.g. the first line: ax.lines[0]
+-					## But before ax.relim() finishes running the other thread will add data to _y, but not yet to _x
+-					## We can confirm this by printing these sizes inside function _broadcast_shape in file stride_tricks.py from package python3-numpy
+-					ax.relim()  # recompute axes limits
+-					ax.autoscale_view()
+-				except Exception:
+-					## This happens if data are being updated and have not the same dimension at the very moment.
+-					## So the solution is to ignore this exception and hope that next time plot refresh will happen at more favorable time.
+-					## Alternatively one might call setLiveForceAlwaysUpdate(True) which will pause addData during the plot redraw
+-					#print(e)
+-					pass  # happens if data are being updated and have not the same dimension at the very moment
+-			if (liveForceAlwaysUpdate and plotSyncLock.locked()):
+-				plotSyncLock.release()
+-		for fig in figs:
+-			try:
+-				fig.canvas.draw()
+-			except Exception:
+-				pass  # happens here too
++	while live and liveTimeStamp == timestamp:
++		_refreshLivePlots()
+ 		time.sleep(liveInterval)
+ 
+ 
++def _refreshLivePlots():
++	figs, axes, linesData = set(), set(), set()
++	for l in currLineRefs:
++		l.update()
++		figs.add(l.line.get_figure())
++		axes.add(l.line.axes)
++		linesData.add(id(l.ydata))
++	# find callables in y specifiers, create new lines if necessary
++	for ax in axes:
++		if not hasattr(ax, 'yadeYFuncs') or not ax.yadeYFuncs:
++			continue  # not defined of empty
++		yy = set()
++		for f in ax.yadeYFuncs:
++			if callable(f):
++				yy.update(f())
++			elif hasattr(f, 'keys'):
++				yy.update(list(f.keys()))
++			else:
++				raise ValueError("Internal error: ax.yadeYFuncs items must be callables or dictionary-like objects and nothing else.")
++		#print 'callables y names:',yy
++		news = yy - ax.yadeYNames
++		if not news:
++			continue
++		for new in news:
++			ax.yadeYNames.add(new)
++			if new in list(data.keys()) and id(data[new]) in linesData:
++				continue  # do not add when reloaded and the old lines are already there
++			print('yade.plot: creating new line for', new)
++			if not new in list(data.keys()):
++				data[new] = len(data[ax.yadeXName]) * [nan]  # create data entry if necessary
++			#print 'data',len(data[ax.yadeXName]),len(data[new]),data[ax.yadeXName],data[new]
++			line, = ax.plot(data[ax.yadeXName], data[new], label=xlateLabel(new))  # no line specifier
++			line2, = ax.plot([], [], color=line.get_color(), alpha=afterCurrentAlpha)
++			scatterPt = (0 if len(data[ax.yadeXName]) == 0 or math.isnan(data[ax.yadeXName][current]) else
++			             data[ax.yadeXName][current]), (0 if len(data[new]) == 0 or math.isnan(data[new][current]) else data[new][current])
++			scatter = ax.scatter(scatterPt[0], scatterPt[1], s=60, color=line.get_color(), **scatterMarkerKw)
++			currLineRefs.append(LineRef(line, scatter, line2, data[ax.yadeXName], data[new]))
++			ax.set_ylabel(ax.get_ylabel() + (', ' if ax.get_ylabel() else '') + xlateLabel(new))
++		# it is possible that the legend has not yet been created
++		l = ax.legend(loc=ax.yadeLabelLoc)
++		if hasattr(l, 'draggable'):
++			l.draggable(True)
++	if autozoom:
++		if (liveForceAlwaysUpdate):
++			plotSyncLock.acquire()
++		for ax in axes:
++			try:
++				## Note about https://gitlab.com/yade-dev/trunk/-/issues/110 , we can see that the data (x,y) to plot has correct sizes:
++				#print("1st line sizes: ", len(ax.lines[0]._x), len(ax.lines[0]._y)) # ← e.g. the first line: ax.lines[0]
++				## But before ax.relim() finishes running the other thread will add data to _y, but not yet to _x
++				## We can confirm this by printing these sizes inside function _broadcast_shape in file stride_tricks.py from package python3-numpy
++				ax.relim()  # recompute axes limits
++				ax.autoscale_view()
++			except Exception:
++				## This happens if data are being updated and have not the same dimension at the very moment.
++				## So the solution is to ignore this exception and hope that next time plot refresh will happen at more favorable time.
++				## Alternatively one might call setLiveForceAlwaysUpdate(True) which will pause addData during the plot redraw
++				#print(e)
++				pass  # happens if data are being updated and have not the same dimension at the very moment
++		if (liveForceAlwaysUpdate and plotSyncLock.locked()):
++			plotSyncLock.release()
++	for fig in figs:
++		try:
++			fig.canvas.draw()
++		except Exception:
++			pass  # happens here too
++
++
++def _refreshQtPlots():
++	if not live:
++		return False
++	_refreshLivePlots()
++	_livePlotTimer.interval = max(1, int(liveInterval * 1000))
++	return True
++
+ def savePlotSequence(fileBase, stride=1, imgRatio=(5, 7), title=None, titleFrames=20, lastFrames=30):
+ 	'''Save sequence of plots, each plot corresponding to one line in history. It is especially meant to be used for :yref:`yade.utils.makeVideo`.
+ 
+@@ -769,8 +779,11 @@
+ 
+ 	.. note:: For backwards compatibility reasons, *noShow* option will return list of figures for multiple figures but a single figure (rather than list with 1 element) if there is only 1 figure.
+ 	"""
++	global currLineRefs, _livePlotTimer
++	if _livePlotTimer is not None:
++		_livePlotTimer.stop()
++		_livePlotTimer = None
+ 	createPlots(subPlots=subPlots)
+-	global currLineRefs
+ 	figs = set([l.line.axes.get_figure() for l in currLineRefs])
+ 	if not hasattr(list(figs)[0], 'show') and not noShow:
+ 		import warnings
+@@ -780,7 +793,13 @@
+ 		if not yade.runtime.hasDisplay:
+ 			return  # would error out with some backends, such as Agg used in batches
+ 		if live:
+-			_thread.start_new_thread(liveUpdate, (time.time(),))
++			if sys.platform == 'darwin' and matplotlib.get_backend().lower().startswith('qt'):
++				# Cocoa requires drawing on the GUI thread.
++				_livePlotTimer = next(iter(figs)).canvas.new_timer(interval=max(1, int(liveInterval * 1000)))
++				_livePlotTimer.add_callback(_refreshQtPlots)
++				_livePlotTimer.start()
++			else:
++				_thread.start_new_thread(liveUpdate, (time.time(),))
+ 		# pylab.show() # this blocks for some reason; call show on figures directly
+ 		for f in figs:
+ 			f.show()

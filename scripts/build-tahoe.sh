@@ -13,6 +13,7 @@ curl --fail --show-error --location --retry 3 --output "$source_asset" "$release
 printf '%s  %s\n' 3fc4c19d25f24c5f78131bfaade34b2cc8c495ec8d47a84d40707d5a2567b452 "$source_asset" | shasum -a 256 -c -
 tar -xzf "$source_asset" --strip-components=1 -C src
 tar -xzf src/pyqt6-6.12.1.tar.gz -C src
+patch -d src/yade -p1 < "$repo_dir/macos-live-plot.patch"
 
 python_exec="$(brew --prefix python@3.15)/bin/python3.15"
 "$python_exec" -m venv --system-site-packages "$build_root/python"

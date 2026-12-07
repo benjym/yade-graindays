@@ -4,7 +4,7 @@ The runtime uses the following source revisions and tools:
 
 - [YADE](https://gitlab.com/yade-dev/trunk), commit `c184484`, plus the patch in this repository.
 - [libQGLViewer 2.9.1](https://github.com/GillesDebunne/libQGLViewer/tree/v2.9.1), built against Homebrew Qt Base.
-- [PyQt6 6.12.1](https://pypi.org/project/PyQt6/6.12.1/), built from the GPL source archive against the same Qt Base. Only QtCore, QtGui, and QtWidgets are built. The source archive SHA-256 is `17bb18b3ae953ab54b23026291ecea2579b028597b56c281a752c8ed66dd1a58`.
+- [PyQt6 6.12.1](https://pypi.org/project/PyQt6/6.12.1/), built from the GPL source archive against Homebrew Qt Base and Qt SVG. The wheel contains QtCore, QtGui, QtWidgets, and QtSvg. IPython uses QtSvg when it starts YADE’s interactive Qt session. The source archive SHA-256 is `17bb18b3ae953ab54b23026291ecea2579b028597b56c281a752c8ed66dd1a58`.
 - [VTK 9.7.2](https://gitlab.kitware.com/vtk/vtk/-/tree/v9.7.2), using the arm64 Homebrew bottle. The package stages only the native libraries in YADE’s dependency graph.
 - Homebrew Python 3.15, Boost, Boost.Python and Eigen 3. Python runtime package versions are included in the payload metadata.
 
@@ -15,7 +15,7 @@ Build libQGLViewer with CMake and Ninja using a private install prefix. Use the 
 ```sh
 sip-wheel --confirm-license \
   --qmake "$(brew --prefix qtbase)/bin/qmake" \
-  --enable QtCore --enable QtGui --enable QtWidgets \
+  --enable QtCore --enable QtGui --enable QtWidgets --enable QtSvg \
   --disabled-feature PyQt_Vulkan --disabled-feature PyQt_XCB \
   --disabled-feature PyQt_Wayland --no-designer-plugin --no-qml-plugin \
   --no-dbus-python --qmake-setting 'QMAKE_APPLE_DEVICE_ARCHS = arm64'

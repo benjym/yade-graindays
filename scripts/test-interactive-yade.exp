@@ -1,0 +1,40 @@
+#!/usr/bin/expect -f
+
+set timeout 60
+set env(TERM) xterm-256color
+set env(PROMPT_TOOLKIT_NO_CPR) 1
+set env(QT_QPA_PLATFORM) cocoa
+set env(YADE_NO_REMOTE) 1
+unset -nocomplain env(IPY_TEST_SIMPLE_PROMPT)
+
+spawn -noecho {*}$argv
+expect {
+    -exact {In [} {}
+    timeout {puts stderr "YADE did not reach its interactive prompt"; exit 1}
+    eof {puts stderr "YADE exited during startup"; exit 1}
+}
+
+send -- "from PyQt6 import QtSvg; from yade import qt; assert qt.views(); print('GRAINDAYS_' + 'INTERACTIVE_OK')\r"
+expect {
+    -re {GRAINDAYS_INTERACTIVE_OK\r?\n} {}
+    timeout {puts stderr "The interactive Qt check timed out"; exit 1}
+    eof {puts stderr "YADE exited during the interactive Qt check"; exit 1}
+}
+
+send -- "import time; O.run(500); O.wait()\r"
+after 3500
+send -- "assert len(plot.data\['t'\]) > 1; assert plot.currLineRefs\[0\].line.get_xdata()\[-1\] == plot.data\['t'\]\[-1\]; print('GRAINDAYS_' + 'LIVE_PLOT_OK')\r"
+expect {
+    -re {GRAINDAYS_LIVE_PLOT_OK\r?\n} {}
+    timeout {puts stderr "The live plot did not update"; exit 1}
+    eof {puts stderr "YADE exited while refreshing the live plot"; exit 1}
+}
+
+send -- "exit\r"
+expect {
+    eof {}
+    timeout {puts stderr "YADE did not exit cleanly"; exit 1}
+}
+set status [wait]
+if {[llength $status] > 4} {exit 1}
+exit [lindex $status 3]
