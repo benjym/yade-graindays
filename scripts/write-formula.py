@@ -10,6 +10,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('asset', type=Path)
 parser.add_argument('url')
 parser.add_argument('--version', required=True)
+parser.add_argument('--macos', default='golden_gate')
+parser.add_argument('--minimum-macos', default='27.2')
 parser.add_argument('--dependency', action='append', required=True)
 parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
@@ -26,16 +28,16 @@ args.output.write_text(f'''class Yade < Formula
   license all_of: ["GPL-2.0-or-later", "GPL-3.0-only", "BSD-3-Clause"]
 
   depends_on arch: :arm64
-  depends_on macos: :golden_gate
+  depends_on macos: :{args.macos}
 {dependencies}
 
   pour_bottle? do
-    reason "The workshop runtime requires macOS 27.2 or later."
-    satisfy {{ MacOS.full_version >= "27.2" }}
+    reason "The workshop runtime requires macOS {args.minimum_macos} or later."
+    satisfy {{ MacOS.full_version >= "{args.minimum_macos}" }}
   end
 
   def install
-    odie "The workshop runtime requires macOS 27.2 or later." if MacOS.full_version < "27.2"
+    odie "The workshop runtime requires macOS {args.minimum_macos} or later." if MacOS.full_version < "{args.minimum_macos}"
     prefix.install "bin", "lib", "libexec", "share"
   end
 
