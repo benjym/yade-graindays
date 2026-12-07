@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 build_root="${RUNNER_TEMP:?}/graindays-tahoe"
-bottle="$build_root/dist/yade--2026.1.0.1.arm64_tahoe.bottle.tar.gz"
+bottle="$build_root/dist/yade--2026.1.0.2.arm64_tahoe.bottle.tar.gz"
 brew uninstall graindays-ci/bottle/yade
 brew trust --formula graindays-ci/bottle/yade
 brew install "$bottle"

@@ -21,18 +21,7 @@ python_exec="$build_root/python/bin/python"
   -r src/packaging/python-requirements.txt PyQt6-sip==13.13.1 sip==6.17.3 PyQt-builder==1.21.0
 
 qt_prefix="$(brew --prefix qtbase)"
-(
-  cd src/pyqt6-6.12.1
-  "$build_root/python/bin/sip-wheel" --confirm-license --qmake "$qt_prefix/bin/qmake" \
-    --enable QtCore --enable QtGui --enable QtWidgets \
-    --disabled-feature PyQt_Vulkan --disabled-feature PyQt_XCB --disabled-feature PyQt_Wayland \
-    --no-designer-plugin --no-qml-plugin --no-dbus-python --jobs 2 --concatenate 24 \
-    --qmake-setting 'QMAKE_APPLE_DEVICE_ARCHS = arm64' \
-    --qmake-setting 'QMAKE_MACOSX_DEPLOYMENT_TARGET = 26.0' \
-    --qmake-setting 'QMAKE_CXXFLAGS_RELEASE = -O1'
-  "$python_exec" -m pip install --no-deps ./*.whl
-)
-"$python_exec" -c 'from PyQt6.QtCore import qVersion; from PyQt6 import QtGui, QtWidgets; print("Qt", qVersion())'
+bash "$repo_dir/scripts/build-pyqt.sh" "$build_root/src/pyqt6-6.12.1" "$build_root/python"
 
 cmake -S src/libQGLViewer -B qgl-build -G Ninja \
   -DCMAKE_PREFIX_PATH="$qt_prefix" -DCMAKE_INSTALL_PREFIX="$build_root/qgl" \
@@ -56,4 +45,4 @@ cp src/yade/LICENSE "$license_dir/YADE.txt"
 cp "$(brew --prefix vtk)/Copyright.txt" "$license_dir/VTK.txt"
 cp src/pyqt6-6.12.1/LICENSE "$license_dir/PyQt6-LICENSE"
 cp "$repo_dir/BUILD.md" "$license_dir/source.md"
-bash "$repo_dir/scripts/bottle-tahoe-runtime.sh" "$build_root"
+bash "$repo_dir/scripts/bottle-runtime.sh" "$build_root" tahoe 26.0
