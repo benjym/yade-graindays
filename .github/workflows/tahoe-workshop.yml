@@ -30,8 +30,8 @@ jobs:
           git -C "$tap" checkout --detach FETCH_HEAD
           brew bundle install --file=Brewfile --no-upgrade
           brew info --json=v2 benjym/graindays/yade | jq -e '.formulae[0].installed | any(.poured_from_bottle == true)'
-          brew test benjym/graindays/yade
           yade --version
+          brew test --verbose benjym/graindays/yade
       - name: Run examples 1–7
         run: bash scripts/test-workshop.sh
       - name: Verify mechanics, the Cocoa render, and VTK data
