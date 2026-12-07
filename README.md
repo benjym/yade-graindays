@@ -15,14 +15,15 @@ For YADE alone, run `brew tap benjym/graindays https://github.com/benjym/yade-gr
 
 ## Run a workshop example
 
-Run each script from its own directory so it can find the required input files and keep its outputs together. For example:
+Download and unzip the [GrainDays examples from GitLab](https://gitlab.com/klausthoeni/graindays-examples/-/archive/7cc344e71e2167fb51712a122d77d5b1d3b7f8e8/graindays-examples-7cc344e71e2167fb51712a122d77d5b1d3b7f8e8.zip). This snapshot contains the files used for the workshop validation.
+
+Open a terminal in the extracted `example01` folder to run the bouncing ball example.
 
 ```sh
-cd graindays-examples/example01
 yade example01_bouncingball.py
 ```
 
-The controller and viewer use macOS's native Cocoa windowing. The program also accepts `-n` for running a script without a window. Help links open in the system browser. Use the example files supplied by the workshop, including the updated slope scripts.
+Run each script from its own folder so it can find its input files and keep its outputs together. The controller and viewer use macOS's native Cocoa windowing. The program also accepts `-n` for running a script without a window. Help links open in the system browser.
 
 See [the validation report](VALIDATION.md) for results for examples 1–7 and the status of Example 8.
 
