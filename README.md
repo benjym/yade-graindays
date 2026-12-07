@@ -13,6 +13,13 @@ yade --version
 
 For YADE alone, run `brew tap benjym/graindays https://github.com/benjym/yade-graindays.git` and then `brew install benjym/graindays/yade`.
 
+If you installed an earlier workshop bottle, update it before launching the examples.
+
+```sh
+brew update
+brew upgrade benjym/graindays/yade
+```
+
 ## Run a workshop example
 
 1. Download the [GrainDays examples ZIP](https://gitlab.com/klausthoeni/graindays-examples/-/archive/7cc344e71e2167fb51712a122d77d5b1d3b7f8e8/graindays-examples-7cc344e71e2167fb51712a122d77d5b1d3b7f8e8.zip) and unzip it in Finder.

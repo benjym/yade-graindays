@@ -21,7 +21,12 @@ expect {
     eof {puts stderr "YADE exited during the interactive Qt check"; exit 1}
 }
 
-send -- "import time; O.run(500); O.wait()\r"
+send -- "O.run(500); O.wait(); print('GRAINDAYS_' + 'STEPS_OK')\r"
+expect {
+    -re {GRAINDAYS_STEPS_OK\r?\n} {}
+    timeout {puts stderr "The interactive simulation did not finish"; exit 1}
+    eof {puts stderr "YADE exited during the interactive simulation"; exit 1}
+}
 after 3500
 send -- "assert len(plot.data\['t'\]) > 1; assert plot.currLineRefs\[0\].line.get_xdata()\[-1\] == plot.data\['t'\]\[-1\]; print('GRAINDAYS_' + 'LIVE_PLOT_OK')\r"
 expect {

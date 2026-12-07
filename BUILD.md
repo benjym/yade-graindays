@@ -25,4 +25,6 @@ Configure YADE with CMake, Ninja, `DISABLE_ALL=ON`, `ENABLE_GUI=ON`, `USE_QT6=ON
 
 The [Tahoe build workflow](.github/workflows/tahoe-bottle.yml) builds on Apple Silicon with a macOS 26.0 deployment target. The [workshop verification workflow](.github/workflows/tahoe-workshop.yml) pours the uploaded bottle through the public Brewfile on a fresh Tahoe runner and runs the workshop examples.
 
+Apply [the macOS live plot patch](macos-live-plot.patch) to the YADE source archive before packaging version `2026.1.0.2`. The patch schedules Qt redraws on the main event loop.
+
 Run `brew test benjym/graindays/yade` after installing a new bottle. Before publishing, also run the Cocoa viewer and GrainDays examples against the packaged launcher.
