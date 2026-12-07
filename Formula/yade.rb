@@ -1,20 +1,20 @@
 class Yade < Formula
   desc "YADE discrete element simulator for the GrainDays workshop"
   homepage "https://yade-dem.org/"
-  url "https://github.com/benjym/yade-graindays/releases/download/workshop-1/yade-workshop-1-runtime-arm64.tar.gz"
-  version "2026.1.0.1"
-  sha256 "b5b16c6e57934a2f1bb82d7325dc98596fad7c6b2e3caada93b8075e168939de"
+  url "https://github.com/benjym/yade-graindays/releases/download/workshop-1/yade-workshop-1-runtime-2026.1.0.2-arm64-golden_gate.tar.gz"
+  version "2026.1.0.2"
+  sha256 "72d4ad9f01a53b2b025e1b46543de03e67b83f2e7fd6e5324fbf17ccf05be6ae"
   license all_of: ["GPL-2.0-or-later", "GPL-3.0-only", "BSD-3-Clause"]
 
   on_tahoe do
-    url "https://github.com/benjym/yade-graindays/releases/download/workshop-1/yade-workshop-1-runtime-arm64-tahoe.tar.gz"
-    sha256 "8303e01836dff129105acc2b05afbd7e0c2feab5f56d4a8373513cefe730f695"
+    url "https://github.com/benjym/yade-graindays/releases/download/workshop-1/yade-workshop-1-runtime-2026.1.0.2-arm64-tahoe.tar.gz"
+    sha256 "7db562bf2f4f04199647bbf770316bce96ffa6a216289b7b8e93baa23a7b2a15"
   end
 
   bottle do
     root_url "https://github.com/benjym/yade-graindays/releases/download/workshop-1"
-    sha256 cellar: :any, arm64_golden_gate: "ca5ad64bcbe8c0c658e16a9692254bba86b4e3f831b0f2d22c345b6bd8f3ce61"
-    sha256 cellar: :any, arm64_tahoe: "31b87ecc539bd0a62bef5c9be8a0e6e616e2ceaff2d68d449d6a5e9b8599c10d"
+    sha256 cellar: :any, arm64_golden_gate: "be4fc116f8c12a8919526684ec8503c4fb8cb01f01d8839c10c2f3091d34b2d6"
+    sha256 cellar: :any, arm64_tahoe: "b18894eab78018c9df4d2208baef2d9ece8e8c49f765842d564d815004da3265"
   end
 
   depends_on arch: :arm64
@@ -31,6 +31,7 @@ class Yade < Formula
   depends_on "python-tk@3.15"
   depends_on "python@3.15"
   depends_on "qtbase"
+  depends_on "qtsvg"
   depends_on "scnlib"
   depends_on "verdict"
   depends_on "xz"
@@ -50,7 +51,9 @@ class Yade < Formula
   test do
     (testpath/"workshop-smoke.py").write <<~PYTHON
       from pathlib import Path
+      from PyQt6 import QtSvg
       from yade import config, utils
+      assert QtSvg.QSvgRenderer
       assert {"QT6", "VTK"}.issubset(config.features), config.features
       O.bodies.append(utils.sphere((0, 0, 0), 0.125))
       O.engines = [VTKRecorder(fileName="smoke-", recorders=["spheres"], iterPeriod=1)]
