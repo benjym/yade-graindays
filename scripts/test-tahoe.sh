@@ -15,11 +15,4 @@ cd "$run_dir"
 export XDG_CONFIG_HOME="$run_dir/config" IPYTHONDIR="$run_dir/ipython" MPLCONFIGDIR="$run_dir/matplotlib"
 export PYTHONFAULTHANDLER=1 PYTHONUNBUFFERED=1 YADE_NO_REMOTE=1
 unset DISPLAY WAYLAND_DISPLAY
-yade="$(brew --prefix graindays-ci/bottle/yade)/bin/yade"
-"$yade" -n -x "$repo_dir/scripts/smoke-vtk.py" | tee vtk.log
-"$(brew --prefix vtk)/bin/vtkpython" "$repo_dir/scripts/read-vtk.py" | tee -a vtk.log
-"$yade" -n -x "$repo_dir/scripts/smoke-mechanics.py" | tee mechanics.log
-QT_QPA_PLATFORM=cocoa "$yade" -x "$repo_dir/scripts/smoke-cocoa.py" 2>&1 | tee cocoa.log
-grep -q 'YADE_COCOA_OK' cocoa.log
-grep -q 'YADE_VTK_READ_OK' vtk.log
-grep -q 'YADE_SMOKE_OK steps=10000' mechanics.log
+bash "$repo_dir/scripts/test-runtime.sh"

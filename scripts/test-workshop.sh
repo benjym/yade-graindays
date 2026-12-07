@@ -4,7 +4,7 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 workshop="${RUNNER_TEMP:?}/graindays-workshop"
 examples_commit=7cc344e71e2167fb51712a122d77d5b1d3b7f8e8
-prefix="$(brew --prefix benjym/graindays/yade)"
+prefix="$(brew --prefix)/opt/yade"
 yade="$prefix/bin/yade"
 python="$(brew --prefix python@3.15)/bin/python3.15"
 
