@@ -1,0 +1,105 @@
+name: Validate the upstream-source YADE formula on Tahoe
+on:
+  push:
+    branches: [tahoe-source-formula-f6a3547]
+
+permissions:
+  contents: read
+
+env:
+  YADE_COMMIT: f6a3547fce79d5059bf9941800e1c44e443e9c07
+  YADE_TAP: yade-dev/trunk
+  HOMEBREW_DEVELOPER: '1'
+  HOMEBREW_MAKE_JOBS: '2'
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+  HOMEBREW_NO_AUTOREMOVE: '1'
+
+jobs:
+  bottle:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Verify Tahoe and tap the exact GitLab commit
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          df -h /System/Volumes/Data
+          source_repo="$RUNNER_TEMP/yade"
+          git init -q "$source_repo"
+          git -C "$source_repo" fetch --depth=1 https://gitlab.com/benjym/trunk.git "$YADE_COMMIT"
+          git -C "$source_repo" checkout -q --detach "$YADE_COMMIT"
+          brew tap "$YADE_TAP" "file://$source_repo"
+          brew trust --formula "$YADE_TAP/yade"
+      - name: Build from source, run the formula test and create the bottle
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bottles"
+          mkdir -p "$out"
+          cd "$out"
+          bash "$RUNNER_TEMP/yade/scripts/Homebrew_packaging/scripts/build-bottle.sh" https://example.invalid/yade/bottles
+          ls -lh ./*.tar.gz
+          shasum -a 256 ./*.tar.gz | tee SHA256SUMS
+      - name: Upload the Tahoe test bottle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: yade-tahoe-arm64-source-formula
+          path: ${{ runner.temp }}/bottles/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  pour:
+    needs: bottle
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Verify Tahoe and tap the exact GitLab commit
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          source_repo="$RUNNER_TEMP/yade"
+          git init -q "$source_repo"
+          git -C "$source_repo" fetch --depth=1 https://gitlab.com/benjym/trunk.git "$YADE_COMMIT"
+          git -C "$source_repo" checkout -q --detach "$YADE_COMMIT"
+          brew tap "$YADE_TAP" "file://$source_repo"
+          brew trust --formula "$YADE_TAP/yade"
+      - name: Download the bottle built by the previous job
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: yade-tahoe-arm64-source-formula
+          path: ${{ runner.temp }}/bottles
+      - name: Pour and test on a fresh runner
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/bottles"
+          shasum -a 256 -c SHA256SUMS
+          brew install "$PWD"/yade--*.arm64_tahoe.bottle*.tar.gz
+          brew info --json=v2 "$YADE_TAP/yade" | jq -e '.formulae[0].installed | any(.poured_from_bottle)'
+          "$(brew --prefix "$YADE_TAP/yade")/bin/yade" --version
+          brew test --verbose "$YADE_TAP/yade"
+          brew linkage --test "$YADE_TAP/yade"
+      - name: Check VTK readback, mechanics and Cocoa rendering
+        run: |
+          set -euo pipefail
+          brew install vtk
+          out="$RUNNER_TEMP/qa"
+          mkdir -p "$out"
+          export XDG_CONFIG_HOME="$out/config" IPYTHONDIR="$out/ipython" MPLCONFIGDIR="$out/matplotlib"
+          export YADE_NO_REMOTE=1 PYTHONFAULTHANDLER=1 PYTHONUNBUFFERED=1
+          unset DISPLAY WAYLAND_DISPLAY
+          cd "$out"
+          bash "$RUNNER_TEMP/yade/scripts/Homebrew_packaging/scripts/test-runtime.sh"
+      - name: Upload verification logs and rendered frame
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: yade-tahoe-arm64-verification
+          path: |
+            ${{ runner.temp }}/qa/*.log
+            ${{ runner.temp }}/qa/*.png
+          retention-days: 14
